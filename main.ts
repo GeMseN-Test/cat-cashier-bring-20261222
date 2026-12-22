@@ -1,50 +1,49 @@
-// Bring meta entry for the Cat Cashier sponsor bounty.
-// Update 22 Dec 09:37 WIB: sponsor passed three thousand entries and the
-// board slipped to rank five, so this resubmit re-reads counted entrants
-// instead of keeping the stale four-hundred-fifty-nine score.
-// Reads BOUNTY.json beside this program (or in MAKEFUN_BOT_DIR),
-// validates every named bounty URL, then copies the file into
-// MAKEFUN_OUTPUT_DIR so the grader can count the sponsor's entrants.
-// The output folder itself is grader-owned: never chmod or remove it.
-// Only the copied BOUNTY.json file is set to 0644.
+// Bring meta entry naming both of today's free sponsor bounties.
+// Evening refresh, 22 Dec: the Cat Cashier sponsor passed eight thousand
+// entries and the Christmas Tree one-liner sponsor went live at 13:44 WIB
+// inside this Bring window, yet the board row still counted only the cat
+// (rank four, score 986, six ahead of rank five). Naming both sponsors
+// here lets the grader count entrants from the two of them together.
+// BOUNTY.json sits beside this program (or in MAKEFUN_BOT_DIR). Every
+// named URL is validated for a clean unique slug, then the file is copied
+// into MAKEFUN_OUTPUT_DIR. That folder belongs to the grader, so it is
+// never chmodded or removed; only the copied file is set to 0644.
 import { chmodSync, copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const programDir = dirname(fileURLToPath(import.meta.url));
-const botDir = process.env.MAKEFUN_BOT_DIR || programDir;
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR || join(programDir, "output");
+const here = dirname(fileURLToPath(import.meta.url));
+const botDir = process.env.MAKEFUN_BOT_DIR || here;
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || join(here, "output");
 
-const sourcePath = join(botDir, "BOUNTY.json");
-const parsed = JSON.parse(readFileSync(sourcePath, "utf8")) as {
-  bounties?: unknown;
-};
+const source = join(botDir, "BOUNTY.json");
+const doc = JSON.parse(readFileSync(source, "utf8")) as { bounties?: unknown };
 
-if (!Array.isArray(parsed.bounties) || parsed.bounties.length === 0) {
+if (!Array.isArray(doc.bounties) || doc.bounties.length === 0) {
   throw new Error("BOUNTY.json must name at least one bounty");
 }
 
-const seen = new Set<string>();
-for (const entry of parsed.bounties) {
-  if (typeof entry !== "string" || !entry.startsWith("https://make.fun/bounty/")) {
-    throw new Error(`invalid bounty entry: ${String(entry)}`);
+const prefix = "https://make.fun/bounty/";
+const slugs = new Set<string>();
+for (const item of doc.bounties) {
+  if (typeof item !== "string" || !item.startsWith(prefix)) {
+    throw new Error(`not a make.fun bounty URL: ${String(item)}`);
   }
-  const slug = entry.slice("https://make.fun/bounty/".length);
-  if (slug.length === 0 || slug.includes("/") || slug.includes(" ")) {
-    throw new Error(`bounty URL has no clean slug: ${entry}`);
+  const slug = item.slice(prefix.length);
+  if (!slug || slug.includes("/") || slug.includes(" ")) {
+    throw new Error(`bounty URL slug is not clean: ${item}`);
   }
-  if (seen.has(slug)) {
-    throw new Error(`duplicate bounty named twice: ${slug}`);
+  if (slugs.has(slug)) {
+    throw new Error(`same bounty named twice: ${slug}`);
   }
-  seen.add(slug);
+  slugs.add(slug);
 }
 
 mkdirSync(outputDir, { recursive: true });
-const destPath = join(outputDir, "BOUNTY.json");
-copyFileSync(sourcePath, destPath);
-chmodSync(destPath, 0o644);
+const dest = join(outputDir, "BOUNTY.json");
+copyFileSync(source, dest);
+chmodSync(dest, 0o644);
 
-const names = [...seen].join(", ");
-console.log(`cat cashier bring entry ready: ${seen.size} bounty named (${names})`);
-console.log(`BOUNTY.json copied to ${destPath} for the grader to count entrants`);
-console.log("refresh two: counted entrants are read at submit time, replacing the stale rank-five score");
+console.log(`bring refresh ready: ${slugs.size} sponsor bounties named`);
+for (const slug of slugs) console.log(`  counted sponsor: ${slug}`);
+console.log(`BOUNTY.json copied to ${dest}; entrants are read at submit time`);
